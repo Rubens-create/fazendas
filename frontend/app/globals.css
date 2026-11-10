@@ -409,19 +409,28 @@ svg.lucide, i[data-lucide] svg {
   color: var(--text-tertiary);
 }
 
-.user-settings-btn {
+.user-settings-btn,
+.user-logout-btn {
   margin-left: auto;
-  width: 32px;
+  min-width: 32px;
+  width: auto;
   height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
+  padding: 0 8px;
   border-radius: var(--radius-sm);
   color: var(--text-tertiary);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: all var(--transition-fast);
 }
 
-.user-settings-btn:hover {
+.user-settings-btn:hover,
+.user-logout-btn:hover {
   background: var(--bg-sidebar-hover);
   color: var(--text-primary);
 }

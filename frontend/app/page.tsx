@@ -8,6 +8,8 @@ import FarmWizard, { checklistGroups, formatAreaHectares, parseAreaHectares } fr
 import { ChecklistCategoryFieldset } from "./checklist-category-fieldset";
 import { farmDocumentRows } from "./farm-document-rows";
 import UsersPage from "./users-page";
+import BackupsPage from "./backups-page";
+import documentStatusUtils from "./document-status.js";
 import {
   Bell,
   Bot,
@@ -20,6 +22,7 @@ import {
   Cpu,
   Copy,
   CreditCard,
+  Database,
   FileText,
   Folder,
   Hash,
@@ -32,7 +35,7 @@ import {
   Plus,
   Search,
   Send,
-  Settings,
+  LogOut,
   Sprout,
   Tractor,
   Trash2,
@@ -43,7 +46,7 @@ import {
   X,
 } from "lucide-react";
 
-type Tab = "dashboard" | "agente-ia" | "fazendas" | "agenda" | "pastas" | "usuarios";
+type Tab = "dashboard" | "agente-ia" | "fazendas" | "agenda" | "pastas" | "usuarios" | "backups";
 type SessionUser = { id: string; email: string; role: "ADMIN" | "SUPER_ADMIN" };
 type ChecklistField = "documentDate" | "dueDate" | "renewalComments" | "renewalDate" | "documentStatus";
 type Farm = {
@@ -76,6 +79,8 @@ type Obligation = {
 };
 type Message = { sender: "user" | "ai"; content: string; time: string };
 
+const { getEffectiveDocumentStatus, getLocalDateKey } = documentStatusUtils;
+const documentStatusOptions = ["PAGO", "PENDENTE", "VENCIDO"] as const;
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api";
 const farmDocumentCategories = [
   { title: "DOCUMENTOS DA PROPRIEDADE", checklist: checklistGroups.propriedade },
@@ -102,6 +107,7 @@ const pageMeta: Record<Tab, { title: string; subtitle: string }> = {
   agenda: { title: "Agenda", subtitle: "Calendário e tarefas da fazenda" },
   pastas: { title: "Pastas", subtitle: "Arquivos e documentos organizados" },
   usuarios: { title: "Usuários", subtitle: "Contas e acessos ao sistema" },
+  backups: { title: "Backups", subtitle: "Backup e restauração do sistema" },
 };
 
 function formatDate(value: string) {
@@ -641,6 +647,15 @@ function Dashboard({
                   setMobileOpen(false);
                 }}
               />
+              <NavItem
+                icon={<Database />}
+                label="Backups"
+                active={tab === "backups"}
+                onClick={() => {
+                  setTab("backups");
+                  setMobileOpen(false);
+                }}
+              />
             </>
           )}
         </nav>
@@ -652,11 +667,14 @@ function Dashboard({
               <span className="user-role">{currentUser?.role === "SUPER_ADMIN" ? "Super administrador" : "Administrador"}</span>
             </div>
             <button
-              className="user-settings-btn"
+              type="button"
+              className="user-logout-btn"
               aria-label="Sair"
+              title="Sair"
               onClick={onLogout}
             >
-              <Settings size={16} />
+              <LogOut size={16} aria-hidden="true" />
+              <span>Sair</span>
             </button>
           </div>
         </div>
@@ -682,7 +700,7 @@ function Dashboard({
           </div>
         </header>
         <div className="content-body">
-          <TabContent tab={tab} token={token} />
+          <TabContent tab={tab} token={token} onLogout={onLogout} />
         </div>
       </main>
     </div>
@@ -711,12 +729,13 @@ function NavItem({
   );
 }
 
-function TabContent({ tab, token }: { tab: Tab; token: string }) {
+function TabContent({ tab, token, onLogout }: { tab: Tab; token: string; onLogout: () => void }) {
   if (tab === "dashboard") return null;
   if (tab === "fazendas") return <FarmsPage token={token} />;
   if (tab === "agenda") return <AgendaPage token={token} />;
   if (tab === "pastas") return <FoldersPage token={token} />;
   if (tab === "usuarios") return <UsersPage token={token} />;
+  if (tab === "backups") return <BackupsPage token={token} onLogout={onLogout} />;
   return <AiPage token={token} />;
 }
 
@@ -1160,8 +1179,18 @@ function FarmDetailsModal({
   const [editableChecklist, setEditableChecklist] = useState(
     farm.checklist ?? [],
   );
+  const [todayKey, setTodayKey] = useState(() => getLocalDateKey(new Date()));
   const checklistUpdateQueues = useRef<Record<string, Promise<void>>>({});
   const [checklistSaveErrors, setChecklistSaveErrors] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const now = new Date();
+    const nextLocalMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const timeout = window.setTimeout(
+      () => setTodayKey(getLocalDateKey(new Date())),
+      nextLocalMidnight.getTime() - now.getTime() + 50,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [todayKey]);
   useEffect(() => {
     if (activeBlock !== "documentos") return;
     fetch(`${API_URL}/folders`, {
@@ -1548,6 +1577,13 @@ function FarmDetailsModal({
                                       (candidate) =>
                                         normalizeDocumentName(candidate.label ?? candidate.documentKey) === normalizeDocumentName(row.name),
                                     );
+                                    const documentStatus = item
+                                      ? getEffectiveDocumentStatus(item.documentStatus, item.dueDate, todayKey)
+                                      : "";
+                                    const hasLegacyStatus = Boolean(
+                                      documentStatus &&
+                                      !documentStatusOptions.some((status) => status === documentStatus),
+                                    );
                                     return (
                                       <tr
                                         key={`${groupKey}-${row.name}`}
@@ -1597,13 +1633,19 @@ function FarmDetailsModal({
                                           />
                                         </td>
                                         <td>
-                                          <textarea
-                                            className="farm-information-input"
-                                            rows={2}
+                                          <select
+                                            className="farm-information-input farm-information-status"
                                             disabled={!item}
-                                            value={item?.documentStatus ?? ""}
+                                            value={documentStatus}
+                                            aria-label={`Situação do documento: ${row.name}`}
                                             onChange={(event) => item && updateChecklistField(item.id, "documentStatus", event.target.value)}
-                                          />
+                                          >
+                                            <option value="" disabled>Selecione</option>
+                                            {hasLegacyStatus && <option value={documentStatus}>{documentStatus}</option>}
+                                            {documentStatusOptions.map((status) => (
+                                              <option key={status} value={status}>{status}</option>
+                                            ))}
+                                          </select>
                                         </td>
                                       </tr>
                                     );

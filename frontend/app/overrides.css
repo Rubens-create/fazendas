@@ -20,7 +20,7 @@ h1, h2, h3, h4, h5, h6, .brand-name, .page-title, .login-brand strong, .login-ca
 .app-layout svg.lucide { width: 18px; height: 18px; flex-shrink: 0; }
 .sidebar-brand svg.lucide { width: 24px; height: 24px; }
 .nav-item svg.lucide { width: 18px; height: 18px; }
-.user-settings-btn svg.lucide { width: 16px; height: 16px; }
+.user-settings-btn svg.lucide, .user-logout-btn svg.lucide { width: 16px; height: 16px; }
 .mobile-menu-btn svg.lucide { width: 20px; height: 20px; }
 .header-search svg.lucide { width: 16px; height: 16px; }
 .header-btn svg.lucide { width: 18px; height: 18px; }
@@ -130,6 +130,7 @@ h1, h2, h3, h4, h5, h6, .brand-name, .page-title, .login-brand strong, .login-ca
 .farm-information-input:hover, .farm-information-input:focus { border-color: var(--accent-primary); background: var(--bg-card); outline: none; }
 .farm-information-input:disabled { cursor: not-allowed; opacity: .45; }
 .farm-information-table textarea.farm-information-input { min-height: 62px; resize: vertical; line-height: 1.4; white-space: pre-wrap; }
+.farm-information-status { cursor: pointer; }
 .farm-date-popper { z-index: 100; }
 .react-datepicker { border: 1px solid var(--border-primary); border-radius: var(--radius-md); overflow: hidden; box-shadow: var(--shadow-lg); font-family: var(--font-family); }
 .react-datepicker__header { padding-top: 10px; background: var(--bg-input); border-bottom: 1px solid var(--border-primary); }
@@ -216,3 +217,39 @@ h1, h2, h3, h4, h5, h6, .brand-name, .page-title, .login-brand strong, .login-ca
 .users-field input { width: 100%; min-height: 42px; background: var(--bg-input); }
 .users-dialog-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 6px; }
 @media (max-width: 600px) { .users-toolbar { align-items: flex-start; flex-direction: column; } .users-toolbar .users-primary-button { width: 100%; } .users-dialog-actions { flex-direction: column-reverse; } .users-dialog-actions button { width: 100%; } }
+
+.backups-page { display: flex; flex-direction: column; gap: 18px; }
+.backups-page-header { display: flex; align-items: center; gap: 14px; }
+.backups-heading-icon { display: grid; place-items: center; width: 44px; height: 44px; flex: 0 0 44px; border-radius: var(--radius-md); background: var(--bg-badge); color: var(--accent-primary); }
+.backups-heading-icon svg { width: 22px; height: 22px; }
+.backups-page-header h2 { margin: 0 0 3px; color: var(--text-primary); font-family: var(--font-family-display); font-size: var(--font-size-xl); }
+.backups-page-header p { color: var(--text-tertiary); font-size: var(--font-size-sm); }
+.backup-card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+.backup-card { overflow: hidden; border: 1px solid var(--border-card); border-radius: var(--radius-lg); background: var(--bg-card); box-shadow: var(--shadow-sm); }
+.backup-card-heading { display: flex; align-items: flex-start; gap: 12px; padding: 18px 20px; border-bottom: 1px solid var(--border-primary); }
+.backup-card-icon { display: grid; place-items: center; width: 38px; height: 38px; flex: 0 0 38px; border-radius: var(--radius-md); background: var(--bg-badge); color: var(--accent-primary); }
+.backup-card-icon svg { width: 19px; height: 19px; }
+.backup-card-icon.restore { background: var(--bg-badge-warning); color: var(--accent-warning); }
+.backup-card-heading h3 { margin: 0 0 4px; color: var(--text-primary); font-family: var(--font-family-display); font-size: var(--font-size-base); }
+.backup-card-heading p { color: var(--text-tertiary); font-size: var(--font-size-xs); }
+.backup-card-content { display: flex; flex-direction: column; gap: 15px; padding: 18px 20px 20px; }
+.backup-includes { display: flex; flex-wrap: wrap; gap: 8px 16px; color: var(--text-secondary); font-size: var(--font-size-xs); }
+.backup-includes span { display: inline-flex; align-items: center; gap: 6px; }
+.backup-includes svg { width: 15px; height: 15px; color: var(--accent-primary); }
+.backup-primary-button, .backup-secondary-button, .backup-danger-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 15px; border: 1px solid transparent; border-radius: var(--radius-md); font-size: var(--font-size-sm); font-weight: 700; transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast); }
+.backup-primary-button { align-self: flex-start; background: var(--accent-primary); color: white; }
+.backup-primary-button:hover:not(:disabled) { background: var(--accent-primary-hover); }
+.backup-secondary-button { flex: 0 0 auto; border-color: var(--border-primary); background: var(--bg-card); color: var(--text-secondary); }
+.backup-secondary-button:hover:not(:disabled) { background: var(--bg-sidebar-hover); color: var(--text-primary); }
+.backup-danger-button { align-self: flex-start; background: var(--accent-danger); color: white; }
+.backup-danger-button:hover:not(:disabled) { background: #dc2626; }
+.backup-primary-button:disabled, .backup-secondary-button:disabled, .backup-danger-button:disabled { cursor: not-allowed; opacity: .55; }
+.backup-warning { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border: 1px solid rgba(239,68,68,.2); border-radius: var(--radius-md); background: var(--bg-badge-danger); color: #b91c1c; font-size: var(--font-size-xs); }
+.backup-warning svg { width: 17px; height: 17px; flex: 0 0 17px; }
+.backup-file-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.backup-file-name { overflow: hidden; color: var(--text-tertiary); font-size: var(--font-size-xs); text-overflow: ellipsis; white-space: nowrap; }
+.backup-session-note { color: var(--text-tertiary); font-size: var(--font-size-xs); }
+.backup-notice, .backup-error { padding: 11px 14px; border-radius: var(--radius-md); font-size: var(--font-size-sm); }
+.backup-notice { background: var(--bg-badge); color: #047857; }
+.backup-error { background: var(--bg-badge-danger); color: var(--accent-danger); }
+@media (max-width: 800px) { .backup-card-grid { grid-template-columns: 1fr; } }
