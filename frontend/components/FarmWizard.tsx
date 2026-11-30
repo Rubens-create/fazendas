@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Tractor, Upload, X } from 'lucide-react';
 import FarmCoverImage from './FarmCoverImage';
+import FarmCultureSelect from './FarmCultureSelect';
 import farmCultureData from './farm-cultures.js';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
-const { FARM_CULTURES } = farmCultureData;
+const { formatFarmCultures } = farmCultureData;
 export const checklistGroups = {
   propriedade: [
     ['prop_contrato', 'CONTRATO DE COMPRA E VENDA DO IMÓVEL E/OU ARRENDAMENTO'],
@@ -70,7 +71,7 @@ export default function FarmWizard({ token, open, onClose, onCreated }: Props) {
   const [name, setName] = useState('');
   const [location, setLocation] = useState('');
   const [area, setArea] = useState('');
-  const [culture, setCulture] = useState('');
+  const [cultures, setCultures] = useState<string[]>([]);
   const [status, setStatus] = useState('Ativa');
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreview, setCoverPreview] = useState('/fazenda_sol_nascente.png');
@@ -108,7 +109,7 @@ export default function FarmWizard({ token, open, onClose, onCreated }: Props) {
   }
 
   function next() {
-    if (step === 1 && (!name || !location || parseAreaHectares(area) === null || !culture)) { setError('Preencha os dados básicos e informe uma área válida em hectares.'); return; }
+    if (step === 1 && (!name || !location || parseAreaHectares(area) === null || cultures.length === 0)) { setError('Preencha os dados básicos, selecione ao menos uma cultura e informe uma área válida em hectares.'); return; }
     setError('');
     setStep(current => Math.min(4, current + 1));
   }
@@ -121,7 +122,7 @@ export default function FarmWizard({ token, open, onClose, onCreated }: Props) {
     setSaving(true);
     setError('');
     try {
-      const response = await fetch(`${API_URL}/farms`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ name, location, areaHectares, culture, status, propertyChecklist: selected.propriedade, environmentalChecklist: selected.ambientais, livestockChecklist: selected.pecuarios }) });
+      const response = await fetch(`${API_URL}/farms`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ name, location, areaHectares, culture: formatFarmCultures(cultures), status, propertyChecklist: selected.propriedade, environmentalChecklist: selected.ambientais, livestockChecklist: selected.pecuarios }) });
       if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(Array.isArray(data.message) ? data.message.join(', ') : data.message ?? 'Não foi possível cadastrar a fazenda.'); }
       const farm = await response.json();
       if (coverFile) {
@@ -151,7 +152,7 @@ export default function FarmWizard({ token, open, onClose, onCreated }: Props) {
     <div className="modal-header"><div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><div className="brand-icon" style={{ width: 32, height: 32, padding: 7 }}><Tractor size={18} color="white" /></div><div><h2>Cadastrar Nova Fazenda</h2><span style={{ color: 'var(--text-tertiary)', fontSize: 'var(--font-size-xs)' }}>Etapa {step} de 4</span></div></div><button type="button" className="modal-close-btn" onClick={onClose}><X /></button></div>
     <div className="wizard-stepper-container"><div className="wizard-stepper">{['Dados Básicos', 'Propriedade', 'Ambientais', 'ADAB Pecuária'].map((label, index) => <div className={`wizard-step-node ${step === index + 1 ? 'active' : ''} ${step > index + 1 ? 'completed' : ''}`} key={label}><div className="step-num">{step > index + 1 ? <Check size={14} /> : index + 1}</div><div className="step-info"><span className="step-title">{label}</span></div></div>)}</div></div>
     <div className="modal-body"><form onSubmit={event => event.preventDefault()}>
-      {step === 1 && <div className="wizard-pane active"><div className="wizard-pane-header"><div><h3>Dados Básicos e Localização</h3><p>Preencha os dados primários de identificação da propriedade rural.</p></div></div><div className="wizard-form-grid"><label>Nome da Fazenda *<input value={name} onChange={e => setName(e.target.value)} placeholder="Ex: Fazenda Santa Luíza" /></label><label>Localização (Cidade, UF) *<input value={location} onChange={e => setLocation(e.target.value)} placeholder="Ex: Franca, SP" /></label><label>Área Total (Hectares) *<input type="text" inputMode="decimal" value={area} onChange={e => setArea(e.target.value)} placeholder="Ex: 878,40" /></label><label>Cultura Principal *<select value={culture} onChange={e => setCulture(e.target.value)} required><option value="">Selecione uma cultura</option>{FARM_CULTURES.map((option) => <option key={option} value={option}>{option}</option>)}</select></label><label>Status Inicial *<select value={status} onChange={e => setStatus(e.target.value)}><option>Ativa</option><option>Colheita</option><option>Preparo</option><option>Plantio</option></select></label></div><label className="cover-upload-field">Imagem de Capa<div className="cover-upload-dropzone"><FarmCoverImage farmId="" token={token} previewSrc={coverPreview} alt="Prévia da capa da fazenda" width={640} height={280} className="cover-upload-preview" /><Upload size={20} aria-hidden="true" /><span className="cover-upload-dropzone-title">{coverFile ? 'Imagem selecionada' : 'Escolher imagem'}</span><span className="cover-upload-dropzone-help">JPG, PNG ou WebP</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => chooseCover(e.target.files?.[0] ?? null)} /></div></label></div>}
+      {step === 1 && <div className="wizard-pane active"><div className="wizard-pane-header"><div><h3>Dados Básicos e Localização</h3><p>Preencha os dados primários de identificação da propriedade rural.</p></div></div><div className="wizard-form-grid"><label>Nome da Fazenda *<input value={name} onChange={e => setName(e.target.value)} placeholder="Ex: Fazenda Santa Luíza" /></label><label>Localização (Cidade, UF) *<input value={location} onChange={e => setLocation(e.target.value)} placeholder="Ex: Franca, SP" /></label><label>Área Total (Hectares) *<input type="text" inputMode="decimal" value={area} onChange={e => setArea(e.target.value)} placeholder="Ex: 878,40" /></label><div className="farm-culture-field"><span id="farm-wizard-culture-label">Cultura Principal *</span><FarmCultureSelect selectedCultures={cultures} onChange={setCultures} labelledBy="farm-wizard-culture-label" /></div><label>Status Inicial *<select value={status} onChange={e => setStatus(e.target.value)}><option>Ativa</option><option>Colheita</option><option>Preparo</option><option>Plantio</option></select></label></div><label className="cover-upload-field">Imagem de Capa<div className="cover-upload-dropzone"><FarmCoverImage farmId="" token={token} previewSrc={coverPreview} alt="Prévia da capa da fazenda" width={640} height={280} className="cover-upload-preview" /><Upload size={20} aria-hidden="true" /><span className="cover-upload-dropzone-title">{coverFile ? 'Imagem selecionada' : 'Escolher imagem'}</span><span className="cover-upload-dropzone-help">JPG, PNG ou WebP</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => chooseCover(e.target.files?.[0] ?? null)} /></div></label></div>}
       {step > 1 && <div className="wizard-pane active"><div className="wizard-pane-header"><div><h3>{groupTitles[group]}</h3><p>Selecione os documentos que farão parte do checklist desta fazenda.</p></div></div><div className="wizard-checklist-table">{checklistGroups[group].map(([key, label], index) => <button type="button" className={`wizard-check-item ${selected[group].includes(key) ? 'selected' : ''}`} key={key} onClick={() => toggle(group, key)}><span className="check-item-main"><span className="doc-num-badge">{index + 1}</span><span className="doc-name-text">{label}</span></span><span className="check-item-toggle"><span className="doc-custom-checkbox">{selected[group].includes(key) && <Check size={12} />}</span></span></button>)}</div></div>}
       {error && <div className="login-error">{error}</div>}
       <div className="wizard-footer">

@@ -3,20 +3,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Save, Upload, X } from 'lucide-react';
 import FarmCoverImage from './FarmCoverImage';
+import FarmCultureSelect from './FarmCultureSelect';
 import { checklistGroups, formatAreaHectares, parseAreaHectares, type ChecklistGroup } from './FarmWizard';
 import farmCultureData from './farm-cultures.js';
 
 type ChecklistItem = { id: string; documentKey: string; label?: string; documentDate?: string | null; dueDate?: string | null; renewalComments?: string | null; renewalDate?: string | null; documentStatus?: string | null };
 type Farm = { id: string; name: string; location: string; areaHectares: string | number; culture: string; status: string; coverImage?: string | null; checklist?: ChecklistItem[] };
 const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
-const { FARM_CULTURES } = farmCultureData;
+const { formatFarmCultures, parseFarmCultures } = farmCultureData;
 
 export default function FarmEditModal({ farm, token, onClose, onSaved }: { farm: Farm; token: string; onClose: () => void; onSaved: (farm: Farm) => void }) {
   const [step, setStep] = useState(1);
   const [name, setName] = useState(farm.name);
   const [location, setLocation] = useState(farm.location);
   const [area, setArea] = useState(formatAreaHectares(farm.areaHectares));
-  const [culture, setCulture] = useState(farm.culture);
+  const [cultures, setCultures] = useState<string[]>(() => parseFarmCultures(farm.culture));
   const [status, setStatus] = useState(farm.status);
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreviewUrl, setCoverPreviewUrl] = useState<string | null>(null);
@@ -52,7 +53,7 @@ export default function FarmEditModal({ farm, token, onClose, onSaved }: { farm:
   }
 
   function next() {
-    if (step === 1 && (!name || !location || parseAreaHectares(area) === null || !culture)) { setError('Preencha os dados básicos e informe uma área válida em hectares.'); return; }
+    if (step === 1 && (!name || !location || parseAreaHectares(area) === null || cultures.length === 0)) { setError('Preencha os dados básicos, selecione ao menos uma cultura e informe uma área válida em hectares.'); return; }
     setError('');
     setStep(current => Math.min(4, current + 1));
   }
@@ -66,7 +67,7 @@ export default function FarmEditModal({ farm, token, onClose, onSaved }: { farm:
     setError('');
     try {
       const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
-      const farmResponse = await fetch(`${API}/farms/${farm.id}`, { method: 'PATCH', headers, body: JSON.stringify({ name, location, areaHectares, culture, status }) });
+      const farmResponse = await fetch(`${API}/farms/${farm.id}`, { method: 'PATCH', headers, body: JSON.stringify({ name, location, areaHectares, culture: formatFarmCultures(cultures), status }) });
       if (!farmResponse.ok) throw new Error('Não foi possível atualizar a fazenda.');
       if (coverFile) {
         const form = new FormData();
@@ -92,7 +93,7 @@ export default function FarmEditModal({ farm, token, onClose, onSaved }: { farm:
     <div className="modal-header"><h2>Editar Fazenda</h2><button type="button" className="modal-close-btn" onClick={onClose}><X /></button></div>
     <div className="wizard-stepper-container"><div className="wizard-stepper">{['Dados Básicos', 'Propriedade', 'Ambientais', 'ADAB Pecuária'].map((label, index) => <div className={`wizard-step-node ${step === index + 1 ? 'active' : ''} ${step > index + 1 ? 'completed' : ''}`} key={label}><div className="step-num">{step > index + 1 ? <Check size={14} /> : index + 1}</div><div className="step-info"><span className="step-title">{label}</span></div></div>)}</div></div>
     <div className="modal-body"><form onSubmit={event => event.preventDefault()}>
-      {step === 1 && <div className="wizard-pane active"><div className="wizard-pane-header"><div><h3>Dados Básicos e Localização</h3><p>Atualize os dados de identificação da propriedade rural.</p></div></div><div className="wizard-form-grid"><label>Nome da Fazenda<input value={name} onChange={e => setName(e.target.value)} required /></label><label>Localização<input value={location} onChange={e => setLocation(e.target.value)} required /></label><label>Área Total (Hectares)<input type="text" inputMode="decimal" value={area} onChange={e => setArea(e.target.value)} placeholder="Ex: 878,40" required /></label><label>Cultura Principal<select value={culture} onChange={e => setCulture(e.target.value)} required>{!culture && <option value="">Selecione uma cultura</option>}{culture && !FARM_CULTURES.some(option => option === culture) && <option value={culture}>{culture}</option>}{FARM_CULTURES.map(option => <option key={option} value={option}>{option}</option>)}</select></label><label>Status<select value={status} onChange={e => setStatus(e.target.value)}><option>Ativa</option><option>Colheita</option><option>Preparo</option><option>Plantio</option></select></label></div><label className="cover-upload-field">Imagem de Capa<div className="cover-upload-dropzone farm-edit-cover-dropzone"><FarmCoverImage farmId={farm.id} token={token} coverImage={farm.coverImage} previewSrc={coverPreviewUrl} alt={`Capa da fazenda ${farm.name}`} width={640} height={280} className="cover-upload-preview" /><Upload size={20} aria-hidden="true" /><span className="cover-upload-dropzone-title">{coverFile ? 'Nova imagem selecionada' : 'Clique para alterar a imagem'}</span><span className="cover-upload-dropzone-help">JPG, PNG ou WebP</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => chooseCover(e.target.files?.[0] ?? null)} /></div></label></div>}
+      {step === 1 && <div className="wizard-pane active"><div className="wizard-pane-header"><div><h3>Dados Básicos e Localização</h3><p>Atualize os dados de identificação da propriedade rural.</p></div></div><div className="wizard-form-grid"><label>Nome da Fazenda<input value={name} onChange={e => setName(e.target.value)} required /></label><label>Localização<input value={location} onChange={e => setLocation(e.target.value)} required /></label><label>Área Total (Hectares)<input type="text" inputMode="decimal" value={area} onChange={e => setArea(e.target.value)} placeholder="Ex: 878,40" required /></label><div className="farm-culture-field"><span id="farm-edit-culture-label">Cultura Principal *</span><FarmCultureSelect selectedCultures={cultures} onChange={setCultures} labelledBy="farm-edit-culture-label" /></div><label>Status<select value={status} onChange={e => setStatus(e.target.value)}><option>Ativa</option><option>Colheita</option><option>Preparo</option><option>Plantio</option></select></label></div><label className="cover-upload-field">Imagem de Capa<div className="cover-upload-dropzone farm-edit-cover-dropzone"><FarmCoverImage farmId={farm.id} token={token} coverImage={farm.coverImage} previewSrc={coverPreviewUrl} alt={`Capa da fazenda ${farm.name}`} width={640} height={280} className="cover-upload-preview" /><Upload size={20} aria-hidden="true" /><span className="cover-upload-dropzone-title">{coverFile ? 'Nova imagem selecionada' : 'Clique para alterar a imagem'}</span><span className="cover-upload-dropzone-help">JPG, PNG ou WebP</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => chooseCover(e.target.files?.[0] ?? null)} /></div></label></div>}
       {step > 1 && <div className="wizard-pane active"><div className="wizard-pane-header"><div><h3>{groupTitles[group]}</h3><p>Somente documentos ainda não vinculados estão disponíveis para seleção.</p></div></div><div className="wizard-checklist-table">{availableItems.length ? availableItems.map(([key, label], index) => <button type="button" className={`wizard-check-item ${selected[group].includes(key) ? 'selected' : ''}`} key={key} onClick={() => toggle(group, key)}><span className="check-item-main"><span className="doc-num-badge">{index + 1}</span><span className="doc-name-text">{label}</span></span><span className="check-item-toggle"><span className="doc-custom-checkbox">{selected[group].includes(key) && <Check size={12} />}</span></span></button>) : <p className="text-muted">Todos os documentos deste grupo já foram vinculados.</p>}</div></div>}
       {error && <div className="login-error">{error}</div>}
       <div className="wizard-footer"><button type="button" className="btn btn-ghost" disabled={saving} onClick={() => step === 1 ? onClose() : setStep(current => current - 1)}><ArrowLeft size={14} /> {step === 1 ? 'Cancelar' : 'Voltar'}</button>{step < 4 ? <button key="next-step" type="button" className="btn btn-primary" onClick={next}>Próxima etapa <ArrowRight size={14} /></button> : <button key="save-farm" type="button" className="btn btn-primary" onClick={saveFarm} disabled={saving}><Save size={14} /> {saving ? 'Salvando...' : 'Salvar Alterações'}</button>}</div>
