@@ -62,6 +62,7 @@ export class FarmsService {
           slug,
           name: dto.name,
           location: dto.location,
+          propertyType: dto.propertyType,
           areaHectares: dto.areaHectares,
           culture: dto.culture,
           status: dto.status,

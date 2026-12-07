@@ -267,3 +267,14 @@ h1, h2, h3, h4, h5, h6, .brand-name, .page-title, .login-brand strong, .login-ca
 .backup-notice { background: var(--bg-badge); color: #047857; }
 .backup-error { background: var(--bg-badge-danger); color: var(--accent-danger); }
 @media (max-width: 800px) { .backup-card-grid { grid-template-columns: 1fr; } }
+.fazendas-category-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-lg); }
+.fazendas-category-card { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 96px; padding: 18px; border: 1px solid var(--border-card); border-radius: var(--radius-lg); background: var(--bg-card); color: var(--text-primary); text-align: left; box-shadow: var(--shadow-sm); cursor: pointer; transition: transform var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast); }
+.fazendas-category-card:hover { transform: translateY(-2px); border-color: var(--accent-primary); box-shadow: var(--shadow-lg); }
+.fazendas-category-card:focus-visible { outline: 3px solid var(--accent-primary-glow); outline-offset: 2px; }
+.fazendas-category-icon { display: grid; place-items: center; width: 46px; height: 46px; flex: 0 0 46px; border-radius: var(--radius-md); background: var(--bg-badge); color: var(--accent-primary); }
+.fazendas-category-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 4px; }
+.fazendas-category-copy strong { color: var(--text-primary); font-family: var(--font-family-display); font-size: var(--font-size-base); }
+.fazendas-category-copy small { color: var(--text-tertiary); font-size: var(--font-size-xs); }
+.fazendas-category-card > svg { flex: 0 0 auto; color: var(--text-tertiary); }
+.fazendas-back-btn { margin-bottom: 6px; }
+@media (max-width: 700px) { .fazendas-category-grid { grid-template-columns: 1fr; } }

@@ -19,10 +19,16 @@ model User {
   @@map("users")
 }
 
+enum FarmPropertyType {
+  PROPRIO
+  ARRENDADO
+}
+
 model Farm {
   id          String              @id @default(uuid()) @db.Uuid
   slug        String              @unique
   name        String              @map("name")
+  propertyType FarmPropertyType   @default(PROPRIO) @map("property_type")
   location    String
   areaHectares Decimal             @map("area_hectares") @db.Decimal(12, 2)
   culture     String

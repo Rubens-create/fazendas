@@ -10,6 +10,7 @@ import { farmDocumentRows } from "./farm-document-rows";
 import UsersPage from "./users-page";
 import BackupsPage from "./backups-page";
 import documentStatusUtils from "./document-status.js";
+import farmPropertyTypeData from "../components/farm-property-types.js";
 import {
   Bell,
   Bot,
@@ -26,7 +27,9 @@ import {
   FileText,
   Folder,
   Hash,
+  House,
   Info,
+  KeyRound,
   LayoutDashboard,
   MapPin,
   Menu,
@@ -53,6 +56,7 @@ type Farm = {
   id: string;
   name: string;
   location: string;
+  propertyType: string;
   areaHectares: string | number;
   culture: string;
   status: string;
@@ -80,6 +84,7 @@ type Obligation = {
 type Message = { sender: "user" | "ai"; content: string; time: string };
 
 const { getEffectiveDocumentStatus, getLocalDateKey } = documentStatusUtils;
+const { FARM_PROPERTY_TYPES, getFarmPropertyTypeLabel } = farmPropertyTypeData;
 const documentStatusOptions = ["PAGO", "PENDENTE", "VENCIDO"] as const;
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api";
 const farmDocumentCategories = [
@@ -958,6 +963,7 @@ function FarmsPage({ token }: { token: string }) {
   const [selectedFarm, setSelectedFarm] = useState<Farm | null>(null);
   const [editingFarm, setEditingFarm] = useState<Farm | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
+  const [selectedPropertyType, setSelectedPropertyType] = useState<string | null>(null);
   const [farmSearch, setFarmSearch] = useState("");
   useEffect(() => {
     fetch(`${API_URL}/farms`, { headers: { Authorization: `Bearer ${token}` } })
@@ -968,18 +974,23 @@ function FarmsPage({ token }: { token: string }) {
       .then(setFarms)
       .catch((e) => setError(e.message));
   }, [token]);
+  const categoryFarms = useMemo(
+    () => farms.filter((farm) => farm.propertyType === selectedPropertyType),
+    [farms, selectedPropertyType],
+  );
   const hectares = useMemo(
-    () => farms.reduce((sum, farm) => sum + Number(farm.areaHectares), 0),
-    [farms],
+    () => categoryFarms.reduce((sum, farm) => sum + Number(farm.areaHectares), 0),
+    [categoryFarms],
   );
   const filteredFarms = useMemo(() => {
+    if (!selectedPropertyType) return [];
     const query = normalizeDocumentName(farmSearch);
     return query
-      ? farms.filter((farm) =>
+      ? categoryFarms.filter((farm) =>
           normalizeDocumentName(`${farm.name} ${farm.location}`).includes(query),
         )
-      : farms;
-  }, [farms, farmSearch]);
+      : categoryFarms;
+  }, [categoryFarms, farmSearch, selectedPropertyType]);
   async function deleteFarm(farm: Farm) {
     if (!window.confirm(`Deseja excluir a fazenda "${farm.name}"?`)) return;
     const response = await fetch(`${API_URL}/farms/${farm.id}`, {
@@ -994,7 +1005,8 @@ function FarmsPage({ token }: { token: string }) {
     <div id="tab-fazendas" className="tab-page active">
       <div className="fazendas-header">
         <div>
-          <h2>Suas Fazendas</h2>
+          {selectedPropertyType && <button type="button" className="btn btn-ghost fazendas-back-btn" onClick={() => { setSelectedPropertyType(null); setFarmSearch(""); }}><ChevronLeft size={16} /> Tipos de imóvel</button>}
+          <h2>{selectedPropertyType ? getFarmPropertyTypeLabel(selectedPropertyType) : "Suas Fazendas"}</h2>
           <button
             className="btn btn-primary"
             onClick={() => setWizardOpen(true)}
@@ -1002,7 +1014,7 @@ function FarmsPage({ token }: { token: string }) {
             <Plus size={16} /> Nova Fazenda
           </button>
         </div>
-        <div className="fazendas-summary">
+        {selectedPropertyType && <div className="fazendas-summary">
           <label className="fazendas-search">
             <Search size={16} aria-hidden="true" />
             <input
@@ -1025,10 +1037,18 @@ function FarmsPage({ token }: { token: string }) {
               <span className="stat-label">Hectares</span>
             </div>
           </div>
-        </div>
+        </div>}
       </div>
       {error && <div className="login-error">{error}</div>}
-      <div className="fazendas-grid">
+      {selectedPropertyType === null ? <div className="fazendas-category-grid">{FARM_PROPERTY_TYPES.map((option) => {
+        const CategoryIcon = option.value === "PROPRIO" ? House : KeyRound;
+        const count = farms.filter((farm) => farm.propertyType === option.value).length;
+        return <button type="button" className="fazendas-category-card" key={option.value} onClick={() => { setSelectedPropertyType(option.value); setFarmSearch(""); }}>
+          <span className="fazendas-category-icon"><CategoryIcon size={22} aria-hidden="true" /></span>
+          <span className="fazendas-category-copy"><strong>{option.label}</strong><small>{count} {count === 1 ? "fazenda" : "fazendas"}</small></span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </button>;
+      })}</div> : <div className="fazendas-grid">
         {filteredFarms.map((farm) => (
           <div className="fazenda-card" key={farm.id}>
             <div className="fazenda-cover">
@@ -1094,10 +1114,10 @@ function FarmsPage({ token }: { token: string }) {
             </div>
           </div>
         ))}
-        {farmSearch.trim() && filteredFarms.length === 0 && (
-          <div className="fazendas-empty-search">Nenhuma fazenda encontrada.</div>
+        {filteredFarms.length === 0 && (
+          <div className="fazendas-empty-search">{farmSearch.trim() ? "Nenhuma fazenda encontrada." : "Nenhuma fazenda cadastrada nesta categoria."}</div>
         )}
-      </div>
+      </div>}
       {selectedFarm && (
         <FarmDetailsModal
           farm={selectedFarm}
@@ -1121,10 +1141,12 @@ function FarmsPage({ token }: { token: string }) {
         <FarmWizard
           token={token}
           open={wizardOpen}
+          initialPropertyType={selectedPropertyType ?? undefined}
           onClose={() => setWizardOpen(false)}
-          onCreated={async (warning) => {
+          onCreated={async (warning, createdPropertyType) => {
             setWizardOpen(false);
             setError(warning ?? "");
+            if (createdPropertyType) setSelectedPropertyType(createdPropertyType);
             const response = await fetch(`${API_URL}/farms`, {
               headers: { Authorization: `Bearer ${token}` },
             });
@@ -1143,6 +1165,7 @@ function FarmsPage({ token }: { token: string }) {
                 item.id === updated.id ? { ...item, ...updated } : item,
               ),
             );
+            setSelectedPropertyType(updated.propertyType);
             setEditingFarm(null);
           }}
         />
