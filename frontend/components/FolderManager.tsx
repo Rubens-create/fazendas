@@ -2,11 +2,14 @@
 
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { Download, Eye, FileText, Folder, FolderInput, FolderPlus, Pencil, Search, Trash2, Upload, X } from 'lucide-react';
+import { checklistGroups } from './FarmWizard';
+import farmChecklistVisibilityData from './farm-checklist-visibility.js';
 
 type Farm = { id: string; name: string; checklist?: { documentKey: string; label?: string }[] };
 type FolderItem = { id: string; name: string; icon: string; colorClass: string; farmId?: string | null; parentFolderId?: string | null };
-type DocumentItem = { id: string; originalName: string; fileSize: number; fileType: string; farmId?: string | null; folderId?: string | null };
+type DocumentItem = { id: string; originalName: string; fileSize: number; fileType: string; farmId?: string | null; folderId?: string | null; checklistDocumentKey?: string | null };
 const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
+const { getHiddenChecklistResources } = farmChecklistVisibilityData;
 
 type MoveTarget = { type: 'folder' | 'document'; id: string } | null;
 
@@ -42,11 +45,25 @@ export default function FolderManager({ token }: { token: string }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { load().catch(e => setError(e.message)); }, [token]);
 
-  const activeFolder = folders.find(item => item.id === folderId);
+  const { hiddenFolderIds, hiddenChecklistDocumentKeys } = useMemo(
+    () => getHiddenChecklistResources(farms, folders, checklistGroups),
+    [farms, folders],
+  );
+  useEffect(() => {
+    const hiddenFolder = folders.find(item => item.id === folderId && hiddenFolderIds.has(item.id));
+    if (!hiddenFolder) return;
+    setFarmId(hiddenFolder.farmId ?? farmId);
+    setFolderId(null);
+  }, [farmId, folderId, folders, hiddenFolderIds]);
+
+  const activeFolder = folders.find(item => item.id === folderId && !hiddenFolderIds.has(item.id));
   const activeFarm = farms.find(item => item.id === farmId);
   const linkedChecklistItem = activeFolder && activeFarm?.checklist?.find(item => normalizeDocumentName(item.label ?? item.documentKey) === normalizeDocumentName(activeFolder.name));
-  const visibleFolders = folders.filter(item => (item.farmId ?? null) === farmId && (item.parentFolderId ?? null) === folderId && item.name.toLowerCase().includes(query.toLowerCase()));
-  const visibleDocuments = documents.filter(item => (item.farmId ?? null) === farmId && (item.folderId ?? null) === folderId && item.originalName.toLowerCase().includes(query.toLowerCase()));
+  const visibleFolders = folders.filter(item => !hiddenFolderIds.has(item.id) && (item.farmId ?? null) === farmId && (item.parentFolderId ?? null) === folderId && item.name.toLowerCase().includes(query.toLowerCase()));
+  const visibleDocuments = documents.filter(item => {
+    const hiddenByChecklist = Boolean(item.farmId && item.checklistDocumentKey && hiddenChecklistDocumentKeys.has(`${item.farmId}:${item.checklistDocumentKey}`));
+    return !hiddenByChecklist && !hiddenFolderIds.has(item.folderId ?? '') && (item.farmId ?? null) === farmId && (item.folderId ?? null) === folderId && item.originalName.toLowerCase().includes(query.toLowerCase());
+  });
   const breadcrumbs = useMemo(() => { const result: FolderItem[] = []; let current = activeFolder; while (current) { result.unshift(current); current = folders.find(item => item.id === current?.parentFolderId); } return result; }, [activeFolder, folders]);
 
   async function createFolder(event: FormEvent) { event.preventDefault(); const response = await fetch(`${API}/folders`, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ name, icon: 'folder', colorClass: 'relatorios', farmId: farmId || undefined, parentFolderId: folderId || undefined }) }); if (!response.ok) { setError('Não foi possível criar a pasta.'); return; } setName(''); setFolderModal(false); await load(); }
@@ -67,7 +84,7 @@ export default function FolderManager({ token }: { token: string }) {
     {(farmId || folderId) && <><div className="pastas-grid">{visibleFolders.map(folder => <div className="pasta-card" key={folder.id} onClick={() => setFolderId(folder.id)}><button onClick={event => { event.stopPropagation(); setFolderId(folder.id); }}><div className={`pasta-icon ${folder.colorClass || 'relatorios'}`}><Folder size={22} /></div><div className="pasta-name">{folder.name}</div></button></div>)}</div><div className="files-section visible"><h3 className="files-section-title">Arquivos</h3><div className="files-list">{visibleDocuments.map(doc => <div className="file-item" key={doc.id}><div className="file-icon doc"><FileText size={18} /></div><div className="file-info"><div className="file-name">{doc.originalName}</div><div className="file-meta">{doc.fileSize} bytes · {doc.fileType}</div></div><div className="file-actions"><button className="btn btn-ghost" aria-label={`Visualizar ${doc.originalName}`} title="Visualizar arquivo" onClick={() => preview(doc)}><Eye size={14} /></button><a className="btn btn-ghost" href={`${API}/documents/${doc.id}/download`} download aria-label={`Baixar ${doc.originalName}`} title="Baixar arquivo"><Download size={14} /></a><button className="btn btn-ghost" onClick={() => openMove('document', doc.id)} aria-label={`Mover ${doc.originalName}`} title="Mover arquivo"><FolderInput size={14} /></button><button className="btn btn-ghost" onClick={() => remove('document', doc.id)} aria-label={`Excluir ${doc.originalName}`} title="Excluir arquivo"><Trash2 size={14} /></button></div></div>)}</div>{visibleDocuments.length === 0 && visibleFolders.length === 0 && <div className="empty-state"><div className="empty-icon"><Folder size={42} /></div><h3>Nenhum arquivo encontrado</h3><p>Não há documentos nesta localização.</p></div>}</div></>}
     {folderModal && <div className="modal-overlay visible"><div className="modal-card" style={{ maxWidth: 460 }}><div className="modal-header"><h2>Nova Pasta</h2><button className="modal-close-btn" onClick={() => setFolderModal(false)}><X /></button></div><div className="modal-body"><form className="login-form" onSubmit={createFolder}><label>Nome da Pasta<input value={name} onChange={e => setName(e.target.value)} required /></label><div className="form-actions"><button type="button" className="btn btn-ghost" onClick={() => setFolderModal(false)}>Cancelar</button><button className="btn btn-primary">Criar Pasta</button></div></form></div></div></div>}
      {uploadModal && <div className="modal-overlay visible"><div className="modal-card" style={{ maxWidth: 460 }}><div className="modal-header"><h2>Upload de Documento</h2><button className="modal-close-btn" onClick={() => setUploadModal(false)}><X /></button></div><div className="modal-body"><form className="login-form" onSubmit={upload}><label>Arquivo<div className="custom-file-upload"><input type="file" onChange={e => setFile(e.target.files?.[0] ?? null)} required /><div className="file-upload-dropzone"><div className="dropzone-icon"><Upload size={20} color="var(--accent-primary)" /></div><span className="dropzone-title">{file ? file.name : 'Clique para selecionar um arquivo'}</span><span className="dropzone-subtitle">PDF, imagens, documentos ou planilhas</span></div></div></label><label>Item do Checklist<select value={checklistKey} onChange={e => setChecklistKey(e.target.value)}><option value="">Nenhum vínculo</option>{farms.find(farm => farm.id === farmId)?.checklist?.map(item => <option key={item.label ?? item.documentKey} value={item.documentKey}>{item.label ?? item.documentKey}</option>)}</select></label><div className="form-actions"><button type="button" className="btn btn-ghost" onClick={() => setUploadModal(false)}>Cancelar</button><button className="btn btn-primary" disabled={!file}>Enviar</button></div></form></div></div></div>}
-    {moveTarget && <div className="modal-overlay visible"><div className="modal-card" style={{ maxWidth: 460 }}><div className="modal-header"><h2>Mover Item</h2><button className="modal-close-btn" onClick={() => setMoveTarget(null)}><X /></button></div><div className="modal-body"><form className="login-form" onSubmit={move}><label>Fazenda<select value={targetFarm} onChange={e => setTargetFarm(e.target.value)}><option value="">Raiz global</option>{farms.map(farm => <option key={farm.id} value={farm.id}>{farm.name}</option>)}</select></label><label>Pasta<select value={targetFolder} onChange={e => setTargetFolder(e.target.value)}><option value="">Raiz da fazenda</option>{folders.filter(item => item.farmId === targetFarm).map(folder => <option key={folder.id} value={folder.id}>{folder.name}</option>)}</select></label><div className="form-actions"><button type="button" className="btn btn-ghost" onClick={() => setMoveTarget(null)}>Cancelar</button><button className="btn btn-primary">Mover</button></div></form></div></div></div>}
+    {moveTarget && <div className="modal-overlay visible"><div className="modal-card" style={{ maxWidth: 460 }}><div className="modal-header"><h2>Mover Item</h2><button className="modal-close-btn" onClick={() => setMoveTarget(null)}><X /></button></div><div className="modal-body"><form className="login-form" onSubmit={move}><label>Fazenda<select value={targetFarm} onChange={e => setTargetFarm(e.target.value)}><option value="">Raiz global</option>{farms.map(farm => <option key={farm.id} value={farm.id}>{farm.name}</option>)}</select></label><label>Pasta<select value={targetFolder} onChange={e => setTargetFolder(e.target.value)}><option value="">Raiz da fazenda</option>{folders.filter(item => item.farmId === targetFarm && !hiddenFolderIds.has(item.id)).map(folder => <option key={folder.id} value={folder.id}>{folder.name}</option>)}</select></label><div className="form-actions"><button type="button" className="btn btn-ghost" onClick={() => setMoveTarget(null)}>Cancelar</button><button className="btn btn-primary">Mover</button></div></form></div></div></div>}
   </div>;
 }
 

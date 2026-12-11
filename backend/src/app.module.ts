@@ -8,6 +8,8 @@ import { ObligationsModule } from './obligations/obligations.module';
 import { HealthController } from './health.controller';
 import { AiModule } from './ai/ai.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { UsersModule } from './users/users.module';
+import { BackupsModule } from './backups/backups.module';
 
 @Module({
   controllers: [HealthController],
@@ -20,6 +22,8 @@ import { PrismaModule } from './prisma/prisma.module';
     FoldersModule,
     DocumentsModule,
     AiModule,
+    UsersModule,
+    BackupsModule,
   ],
 })
 export class AppModule {}
